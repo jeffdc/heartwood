@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# Stops an agent's leftover dev server by its port, from the repository:
+#
+#     stop-dev-server PORT
+#
+# Agents start dev servers as background tasks and stop them with their stop
+# tool (the rule is the README's "Dev servers"); this is the fallback for a
+# server left running, and the one way an agent may stop a process. It is
+# narrow so that an app can pre-approve it: it stops only a BEAM process (the
+# Erlang VM a Phoenix server runs in) that listens on PORT and was started
+# from this repository (any of its worktrees), and refuses the maintainer's
+# own ports (HEARTWOOD_PROTECTED_PORTS in dev/guardrails/config.sh). Anything
+# else listening there is left alone, and so is everything when the settings
+# are missing.
+#
+# It checks every process on the port before stopping any, sends SIGTERM (a
+# BEAM shuts down cleanly on it), and SIGKILL to one still running after 10
+# seconds. Exits 0 when the server stopped or nothing was listening, 1 when
+# it refuses or the server didn't stop, 2 on bad arguments.
+set -euo pipefail
+
+me=stop-dev-server
+
+refuse() {
+  echo "$me: $*" >&2
+  exit 1
+}
+
+if [[ $# -ne 1 || ! "$1" =~ ^[0-9]+$ ]] || ((10#$1 < 1 || 10#$1 > 65535)); then
+  echo "usage: $0 PORT (1-65535)" >&2
+  exit 2
+fi
+port=$((10#$1))
+
+top=$(git rev-parse --show-toplevel 2>/dev/null) || refuse "run it from the repository whose server it stops"
+config="$top/dev/guardrails/config.sh"
+[[ -f "$config" ]] || refuse "$config is missing, so the protected ports are unknown; refusing"
+# shellcheck source=/dev/null
+. "$config"
+
+for protected in ${HEARTWOOD_PROTECTED_PORTS:-}; do
+  [[ "$protected" =~ ^[0-9]+$ ]] ||
+    refuse "HEARTWOOD_PROTECTED_PORTS holds '$protected', which isn't a port; refusing until $config is fixed"
+  ((10#$protected != port)) || refuse "port $port is the maintainer's (HEARTWOOD_PROTECTED_PORTS); refusing"
+done
+
+command -v lsof >/dev/null || refuse "lsof isn't installed, so the process on port $port is unknown; refusing"
+
+# A repository's identity: its common git directory, shared by its worktrees.
+repository() {
+  local dir
+  dir=$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 1
+  (cd "$dir" && pwd -P)
+}
+
+ours=$(repository "$top")
+
+pids=$(lsof -nP -iTCP:"$port" -sTCP:LISTEN -t 2>/dev/null || true)
+if [[ -z "$pids" ]]; then
+  echo "$me: nothing is listening on port $port"
+  exit 0
+fi
+
+for pid in $pids; do
+  command=$(ps -o comm= -p "$pid" 2>/dev/null || true)
+  name=${command##*/}
+  case "$name" in
+    beam.smp | beam) ;;
+    *) refuse "port $port belongs to '${name:-unknown}' (pid $pid), not a BEAM process; leaving it" ;;
+  esac
+
+  cwd=$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | head -n 1)
+  theirs=$([[ -n "$cwd" && -d "$cwd" ]] && repository "$cwd" || true)
+  [[ -n "$theirs" && "$theirs" == "$ours" ]] ||
+    refuse "the BEAM on port $port (pid $pid) was started from ${cwd:-an unknown directory}, not this repository; leaving it"
+done
+
+listed=${pids//$'\n'/, }
+
+alive() {
+  local pid
+  for pid in $pids; do kill -0 "$pid" 2>/dev/null && return 0; done
+  return 1
+}
+
+# shellcheck disable=SC2086
+kill $pids 2>/dev/null || true
+for _ in $(seq 50); do alive || break; sleep 0.2; done
+if alive; then
+  # shellcheck disable=SC2086
+  kill -KILL $pids 2>/dev/null || true
+  for _ in $(seq 10); do alive || break; sleep 0.2; done
+fi
+alive && refuse "the BEAM on port $port (pid $listed) is still running after SIGKILL"
+
+echo "$me: stopped the BEAM (pid $listed) on port $port"

@@ -4,7 +4,7 @@ Code shared by [Oak Compendium](https://github.com/jeffdc/oaks) and [Gallformers
 
 | Package | Folder | What it holds | How an app depends on it |
 |---|---|---|---|
-| `heartwood_guardrails` | [`guardrails/`](guardrails/README.md) | Ratchets (pattern rules and copied code held to a baseline), retirements, the commit gate and push guard, the reuse review's packet, the architecture review, `check-toolchain`, `mix heartwood.status` | `only: [:dev, :test], runtime: false` |
+| `heartwood_guardrails` | [`guardrails/`](guardrails/README.md) | Ratchets (pattern rules and copied code held to a baseline), retirements, the commit gate and push guard, the reuse review's packet, the architecture review, `check-toolchain`, `stop-dev-server` (with the dev-server rule for agents), `mix heartwood.status` | `only: [:dev, :test], runtime: false` |
 | `heartwood_ui` | [`ui/`](ui/README.md) | Function components with their hooks and CSS: the photo viewer, then the fragment-and-reader | runtime |
 
 Each package's README describes how to use it and lists its contract: what a change must name in the package's CHANGELOG.md when it changes.

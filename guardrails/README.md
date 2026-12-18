@@ -8,6 +8,7 @@ The checks Oak Compendium and Gallformers hold their code to, with each app's ow
 - **The push guard:** a git pre-push hook that blocks force pushes and pushes to main or master, from anyone.
 - **The architecture review:** a periodic review of the whole repository against its architecture docs, by several models: `mix heartwood.architecture` writes the packet, and each model's report is kept beside it.
 - **`check-toolchain`:** fails when the Dockerfiles drift from the Nix dev shell.
+- **`stop-dev-server`:** stops an agent's leftover dev server by its port, and nothing else, so an app can pre-approve it; with the rule for agents that goes with it.
 - **`mix heartwood.status`:** each heartwood package's pinned tag against the latest.
 
 ## Using it in an app
@@ -127,6 +128,7 @@ Baselines are written by `mix heartwood.baseline MyAppWeb.Conformance` (or with 
    | `HEARTWOOD_ARCHITECTURE` | The architecture docs, for the architecture review | `docs/architecture/` |
    | `HEARTWOOD_ARCHITECTURE_QUESTIONS` | The app's own questions for the architecture reviewer | `dev/guardrails/architecture.md` |
    | `HEARTWOOD_GRAPH_DEPTH` | How many path segments name a context in the architecture review's graph | `3` |
+   | `HEARTWOOD_PROTECTED_PORTS` | The maintainer's own dev servers' ports, space-separated, which [`bin/stop-dev-server`](#dev-servers) refuses to stop | none |
 
 3. Install with `deps/heartwood_guardrails/guardrails/hooks/install` (the app's `make hooks`). It puts a wrapper in git's hooks directory that runs the checkout's `dev/githooks/<hook>`, so each branch runs its own version, and keeps a copy of the push guard that holds on a branch without it. It replaces wrappers from before heartwood (`# <app>: runs <dir>/githooks/<hook>`) and leaves any other hook alone.
 4. The routine, in the app's AGENTS.md: stage by name, run `deps/heartwood_guardrails/guardrails/bin/review-packet`, have a reviewer with fresh context follow the packet it prints (heartwood's instructions in [`review/reviewer.md`](review/reviewer.md), then the app's checklist), and commit once the reviewer has recorded a pass with `bin/record-review`.
@@ -182,6 +184,37 @@ It still runs in CI and with `HEARTWOOD_PATH` unset, so the lock is checked befo
 
 `deps/heartwood_guardrails/guardrails/bin/check-toolchain`, from the app's root inside the dev shell (in CI, after `mix deps.get`). For every `Dockerfile` and `Dockerfile.*`: the builder's Elixir, OTP and Alpine, the runtime's Alpine, the Tailwind download against `config :tailwind, version:`, `ENV MIX_TAILWIND_PATH` when it's set, and Typst when `flake.nix` provides it; and `flake.nix`'s `tailwindVersion` against `config.exs`.
 
+### Dev servers
+
+Agents start dev servers to check their work, and two things go wrong: a server is left running after the agent is done, or an agent stops a server that isn't its own, the maintainer's included. The rule below keeps agents to stopping their own servers with their own tool; [`bin/stop-dev-server`](bin/stop-dev-server) is the fallback for one left running, narrow enough to need no approval.
+
+`deps/heartwood_guardrails/guardrails/bin/stop-dev-server PORT`, from the app's root, stops the process listening on `PORT` only when it is a BEAM (the Erlang VM a Phoenix server runs in) started from this repository or one of its worktrees, and the port isn't in `HEARTWOOD_PROTECTED_PORTS`. It refuses everything else: another program on the port, a BEAM started from another repository (the other app's server, a Livebook), a protected port, and any port at all when `dev/guardrails/config.sh` is missing or `HEARTWOOD_PROTECTED_PORTS` holds something that isn't a port. It checks every process on the port before stopping any, sends SIGTERM, and SIGKILL after 10 seconds. It exits 0 when the server stopped or nothing was listening, 1 when it refuses or the server didn't stop, and 2 on bad arguments. It needs `lsof` (macOS has it; on Linux, install it).
+
+1. In `dev/guardrails/config.sh`, list the ports of the maintainer's own servers: the one `make dev` starts, a preview, anything else an agent must never stop.
+
+   ```sh
+   # The maintainer's dev servers, which bin/stop-dev-server refuses to stop.
+   HEARTWOOD_PROTECTED_PORTS="4000"
+   ```
+
+2. Add the rule to the app's AGENTS.md, with the app's protected ports and what they are in place of the bracketed text:
+
+   ```markdown
+   **Dev servers: start them as background tasks and stop them with your stop tool, never with `kill` or any other way.** Run `PORT=<port> mix phx.server` (inside the Nix shell), on a port no one else is using, through your shell tool's background option, and stop it with the tool that stops background tasks (TaskStop in Claude Code), so stopping needs no approval. For a server left running, `deps/heartwood_guardrails/guardrails/bin/stop-dev-server <port>`, run from the repository's root, is the one pre-approved fallback: it stops only a BEAM (the Erlang VM a Phoenix server runs in) started from this repository. Never touch the maintainer's servers on [ports, and what each is]; the script refuses them.
+   ```
+
+3. Pre-approve the script in Claude Code, in `.claude/settings.local.json` (gitignored in both apps), merged with any permissions already there:
+
+   ```json
+   {
+     "permissions": {
+       "allow": ["Bash(deps/heartwood_guardrails/guardrails/bin/stop-dev-server:*)"]
+     }
+   }
+   ```
+
+   The rule matches the command as typed, so it covers the script run by that path from the app's root, which is how the AGENTS.md rule says to run it. `settings.local.json` is read from the checkout Claude Code runs in, so each checkout or worktree an agent works in needs it; the entry can go in the maintainer's `~/.claude/settings.json` instead to cover them all.
+
 ### The architecture review
 
 A periodic review of the whole repository, not one change: Jeff runs it every so often and gives its packet to several models, for a mix of opinions. Its first job is finding where a new rule is needed and which manual rules could be automated; then violations of the rules that need judgement, rules worth retiring, and where the architecture docs no longer match the code.
@@ -202,4 +235,4 @@ A change to any of these gets an entry in [CHANGELOG.md](CHANGELOG.md), with "Up
 - The public functions of `Ratchet`, `Patterns` (what `use` adds), `DuplicateCode`, `Retirements`, `Assertions` and `Architecture`, and their failure messages' instructions.
 - The application config keys: `:ratchets`, `:duplicate_code_baseline`, `:retirements`, and their defaults.
 - The mix tasks' names, arguments and output.
-- The settings in `dev/guardrails/config.sh` and their defaults; `hooks/app-shim`, `hooks/install`, `hooks/pre-commit` and `hooks/pre-push`'s behaviour; `bin/review-packet`, `bin/record-review`, `bin/record-architecture`, `bin/check-toolchain` and `bin/changes`' arguments, environment, output and what they check; `actions/changes`' input and outputs; the review folders' names (`<app>-review`, `<app>-architecture`) and the files in them; the packets' sections; the report shapes in `review/reviewer.md` and `review/architect.md`.
+- The settings in `dev/guardrails/config.sh` and their defaults; `hooks/app-shim`, `hooks/install`, `hooks/pre-commit` and `hooks/pre-push`'s behaviour; `bin/review-packet`, `bin/record-review`, `bin/record-architecture`, `bin/check-toolchain`, `bin/changes` and `bin/stop-dev-server`'s arguments, environment, output and what they check (and what `bin/stop-dev-server` stops and refuses); the dev-server rule for an app's AGENTS.md and its Claude Code settings entry; `actions/changes`' input and outputs; the review folders' names (`<app>-review`, `<app>-architecture`) and the files in them; the packets' sections; the report shapes in `review/reviewer.md` and `review/architect.md`.

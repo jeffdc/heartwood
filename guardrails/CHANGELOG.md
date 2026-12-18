@@ -2,6 +2,13 @@
 
 Every release that changes `heartwood_guardrails`, newest first. An entry that needs something from an app has "Upgrade:" steps. Versions are heartwood's tags (`v0.y.z`, one series for every package); while it's 0.x, a minor version needs action from an app and a patch is a drop-in.
 
+## Unreleased
+
+- New: `bin/stop-dev-server PORT`, which stops an agent's leftover dev server and nothing else, so an app can pre-approve it: only a BEAM process listening on `PORT` that was started from the same repository (any worktree), and never a port in the new setting `HEARTWOOD_PROTECTED_PORTS` (the maintainer's own servers; default none). It refuses another program on the port, a BEAM from another repository, and any port when the settings are missing. It replaces Oak Compendium's `scripts/stop-dev-server`, which stopped any BEAM on an unprotected port, the other app's server included. The README's "Dev servers" has the rule for an app's AGENTS.md and the Claude Code settings entry that pre-approves the script.
+- heartwood's dev shell has `lsof`, which the script and its tests need.
+
+Upgrade (optional; nothing changes until an app adopts it): move `@heartwood_tag` and the `actions/changes` pin to the new tag. To adopt the script, follow the README's "Dev servers": set `HEARTWOOD_PROTECTED_PORTS` in `dev/guardrails/config.sh`, add the rule to AGENTS.md, and add the settings entry to `.claude/settings.local.json`.
+
 ## v0.2.3 (2026-11-27)
 
 - Changed: the commit gate no longer reviews AGENTS.md and CLAUDE.md whatever `HEARTWOOD_PROSE` says. They are prose when a prose path or pattern covers them (`*.md`, or the names themselves), like any other file; with the default (`docs/ README.md`) they are still reviewed.
