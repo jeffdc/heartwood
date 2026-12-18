@@ -28,6 +28,9 @@
               pkgs.git
               beam.erlang
               beam.elixir_1_19
+              # heartwood_guardrails' bin/stop-dev-server and its tests; macOS has
+              # its own, but most Linux installs don't.
+              pkgs.lsof
               # heartwood_ui's browser tests (Playwright); the apps need no Node.
               pkgs.nodejs_22
             ];
