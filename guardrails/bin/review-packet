@@ -4,12 +4,17 @@
 # repository's AGENTS.md).
 #
 # Writes <git dir>/<app>-review/packet.md and prints its path. The packet
-# holds everything the reviewer needs: heartwood's instructions
+# holds or names everything the reviewer needs: heartwood's instructions
 # (review/reviewer.md), the repository's own checklist (HEARTWOOD_CHECKLIST),
 # how to record the verdict, the staged tree's hash, the files, the new files
 # under HEARTWOOD_LIB (each needs the reviewer's justification), the new
 # public definitions (pulled from the diff, so they don't depend on the
-# author's account) and the full staged diff.
+# author's account) and the staged diff.
+#
+# The diff leaves out what no question needs, and the packet says so: the
+# contents of deleted files, and lockfiles. One too big for a single read goes
+# into diff-01.diff, diff-02.diff, … beside the packet, which lists them, so
+# the reviewer reads them all in one batch instead of paging through one file.
 set -euo pipefail
 
 src=$(cd "$(dirname "$0")/.." && pwd)
@@ -32,6 +37,11 @@ dir="$git_dir/$app-review"
 mkdir -p "$dir"
 packet="$dir/packet.md"
 
+# The most bytes of diff in the packet, and in each part: an agent's file
+# reader returns about 25,000 tokens at a time, and dense code is under three
+# bytes a token with its line numbers.
+limit=45000
+
 if git diff --cached --quiet; then
   echo "Nothing is staged." >&2
   exit 1
@@ -41,6 +51,45 @@ tree=$(git write-tree)
 record="${src#"$top"/}/bin/record-review"
 lib_specs=()
 for path in $lib; do lib_specs+=(":(top)$path"); done
+
+locks=$(git diff --cached --name-only -- ":(top,glob)**/mix.lock" ":(top,glob)**/package-lock.json")
+
+# Parts from an earlier packet, so none is taken for this one's.
+rm -f "$dir"/diff-*.diff
+diff=$(mktemp)
+trap 'rm -f "$diff"' EXIT
+git diff --cached --no-color --irreversible-delete -- ":(top)" \
+  ":(top,exclude,glob)**/mix.lock" ":(top,exclude,glob)**/package-lock.json" >"$diff"
+
+# Splits the diff into parts of at most $limit bytes and prints their paths.
+# A file that fits in a part isn't cut; a longer one goes on in the next part,
+# under a line that names it.
+split_diff() {
+  LC_ALL=C awk -v limit="$limit" -v prefix="$dir/diff-" '
+    function next_part() {
+      if (part) close(file)
+      part++
+      size = 0
+      file = sprintf("%s%02d.diff", prefix, part)
+      print file
+    }
+    function put(line) { print line > file; size += length(line) + 1 }
+    { lines[NR] = $0 }
+    END {
+      for (i = 1; i <= NR; i = j) {
+        total = length(lines[i]) + 1
+        for (j = i + 1; j <= NR && lines[j] !~ /^diff --git /; j++) total += length(lines[j]) + 1
+        if (!part || (size && size + total > limit)) next_part()
+        for (k = i; k < j; k++) {
+          if (size && size + length(lines[k]) + 1 > limit) {
+            next_part()
+            put("(continued) " lines[i])
+          }
+          put(lines[k])
+        }
+      }
+    }' "$diff"
+}
 
 {
   echo "# Reuse review packet"
@@ -89,11 +138,30 @@ for path in $lib; do lib_specs+=(":(top)$path"); done
       /^\+[[:space:]]*(attr|slot)[[:space:]]+:/ { sub(/^\+[[:space:]]*/, ""); print "    " file ": " $0 }
     '
   echo
+  echo "## Left out of the diff"
+  echo
+  echo "Not unread parts; look at one when a question needs it:"
+  echo
+  echo "- What a deleted file held (D under Files): \`git show HEAD:<path>\`."
+  if [[ -n "$locks" ]]; then
+    echo "- Lockfiles, with \`git diff --cached -- <path>\`:"
+    echo
+    sed 's/^/    /' <<<"$locks"
+  fi
+  echo
   echo "## Diff"
   echo
-  echo '```diff'
-  git diff --cached --no-color
-  echo '```'
+  if [[ ! -s "$diff" ]]; then
+    echo "Nothing but what is left out."
+  elif [[ $(wc -c <"$diff") -le $limit ]]; then
+    echo '```diff'
+    cat "$diff"
+    echo '```'
+  else
+    echo "In parts, each short enough to read whole. Read every one, all in one batch of parallel reads:"
+    echo
+    split_diff | sed 's/^/    /'
+  fi
 } >"$packet"
 
 echo "$packet"

@@ -2,6 +2,12 @@
 
 Every release that changes `heartwood_guardrails`, newest first. An entry that needs something from an app has "Upgrade:" steps. Versions are heartwood's tags (`v0.y.z`, one series for every package); while it's 0.x, a minor version needs action from an app and a patch is a drop-in.
 
+## Unreleased
+
+- Changed: the reuse review's packet is shorter to read. Its diff shows a deleted file by its header only and leaves out `mix.lock` and `package-lock.json`; a new section, "Left out of the diff", says so and how to see them. A diff over 45 KB goes into `diff-01.diff`, `diff-02.diff` and so on beside `packet.md`, each short enough for one read, and the packet lists them to be read in one batch. The reviewer's questions and what blocks are the same.
+
+Upgrade: none; a drop-in.
+
 ## v0.2.4 (2026-12-18)
 
 - New: `bin/stop-dev-server PORT`, which stops an agent's leftover dev server and nothing else, so an app can pre-approve it: only a BEAM process listening on `PORT` that was started from the same repository (any worktree), and never a port in the new setting `HEARTWOOD_PROTECTED_PORTS` (the maintainer's own servers; default none). It refuses another program on the port, a BEAM from another repository, and any port when the settings are missing. It replaces Oak Compendium's `scripts/stop-dev-server`, which stopped any BEAM on an unprotected port, the other app's server included. The README's "Dev servers" has the rule for an app's AGENTS.md and the Claude Code settings entry that pre-approves the script.

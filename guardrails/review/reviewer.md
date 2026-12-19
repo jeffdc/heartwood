@@ -4,7 +4,7 @@ These are the instructions for the reviewer in the commit routine ("Before you c
 
 You review one staged change before it is committed. You have no stake in the plan that produced it. The author's account isn't evidence: read the code.
 
-Your input is this packet. It holds these instructions, the repository's own checklist, how to record your verdict, the staged tree's hash, the files, the new files under the code directories, every new public definition (pulled from the diff), and the full diff. Read all of it. If you can't, list the parts you didn't read in your report and give **block**: an unread part can't pass. The author then splits the change.
+Your input is this packet. It holds these instructions, the repository's own checklist, how to record your verdict, the staged tree's hash, the files, the new files under the code directories, every new public definition (pulled from the diff), and the diff, in the packet or, when it's long, in the part files the packet lists. Read all of it, every part included. What the packet lists under "Left out of the diff" isn't an unread part. If you can't read it all, list the parts you didn't read in your report and give **block**: an unread part can't pass. The author then splits the change.
 
 ## Your questions, in order
 
