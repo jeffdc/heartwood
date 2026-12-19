@@ -203,7 +203,7 @@ Agents start dev servers to check their work, and two things go wrong: a server 
    **Dev servers: start them as background tasks and stop them with your stop tool, never with `kill` or any other way.** Run `PORT=<port> mix phx.server` (inside the Nix shell), on a port no one else is using, through your shell tool's background option, and stop it with the tool that stops background tasks (TaskStop in Claude Code), so stopping needs no approval. For a server left running, `deps/heartwood_guardrails/guardrails/bin/stop-dev-server <port>`, run from the repository's root, is the one pre-approved fallback: it stops only a BEAM (the Erlang VM a Phoenix server runs in) started from this repository. Never touch the maintainer's servers on [ports, and what each is]; the script refuses them.
    ```
 
-3. Pre-approve the script in Claude Code, in `.claude/settings.local.json` (gitignored in both apps), merged with any permissions already there:
+3. Where Claude Code asks before running commands, pre-approve the script in `.claude/settings.local.json` (gitignored in both apps), merged with any permissions already there. Sessions that run without permission prompts (bypass mode, as on a development VM) don't need it:
 
    ```json
    {
