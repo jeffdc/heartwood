@@ -30,6 +30,5 @@ erl_crash.dump
 /ui/test-results/
 /ui/playwright-report/
 
-# Impeccable's local state (its config.json is committed)
-/.impeccable/mocks/
-/.impeccable/hook.cache.json
+# Impeccable's local state
+/.impeccable/
