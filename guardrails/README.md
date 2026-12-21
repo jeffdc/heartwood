@@ -18,7 +18,7 @@ The checks Oak Compendium and Gallformers hold their code to, with each app's ow
 In `mix.exs`, pinned by tag, with a local checkout when `HEARTWOOD_PATH` is set (for working on heartwood from the app; see [mix.lock](#mixlock-and-heartwood_path)):
 
 ```elixir
-@heartwood_tag "v0.2.4"
+@heartwood_tag "v0.2.5"
 
 defp deps do
   [
@@ -153,7 +153,7 @@ jobs:
         with:
           fetch-depth: 0
       - id: changes
-        uses: jeffdc/heartwood/guardrails/actions/changes@v0.2.4
+        uses: jeffdc/heartwood/guardrails/actions/changes@v0.2.5
 
   test:
     needs: changes

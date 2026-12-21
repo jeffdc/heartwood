@@ -14,6 +14,7 @@ Code shared by Oak Compendium (`~/dev/oaks`) and Gallformers (`~/dev/gallformers
 - **Run everything inside the Nix dev shell** (direnv, or `nix develop -c <cmd>`): the same Elixir and OTP as both apps.
 - **Each package is its own Mix project** in its folder (`guardrails/`, `ui/`); run mix there.
 - **`make done-checks` must pass** before work is finished: each package's `mix precommit` (format, compile with warnings as errors, `credo --strict`, unused deps, tests), Dialyzer and the security audits, and `heartwood_ui`'s browser tests. CI requires the same.
+- **For definitions, references and callers, use your language-server tool (Expert) rather than grep.** Name a file in the package you're asking about: Expert starts for the Mix project a file is in, and a search from the root without one finds no server. It doesn't see a component's `<.name>` tags in HEEx templates, so grep for those.
 - **Search before you write.** Look in the packages for code that already does the job before adding a module, function or script.
 - **Components are tried and tested in a real browser**: `heartwood_ui`'s preview (`mix dev` in `ui/`) shows each one in every state and in both apps' themes, and its Playwright tests run against it. Node and npm are for those tests only; the apps never need them.
 - **Scripts and hooks are tested** by running them for real (git in throwaway repositories, `check-toolchain` against fixture roots). A change to one changes its test.
