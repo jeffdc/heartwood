@@ -93,7 +93,7 @@ defmodule Heartwood.Guardrails.CommitGateTest do
     end
 
     test "without heartwood in deps/ is blocked: the shim fails closed", %{tmp_dir: dir} do
-      File.rm!(Path.join(dir, "deps/heartwood_guardrails/guardrails"))
+      File.rm_rf!(Path.join(dir, "deps/heartwood_guardrails/guardrails"))
 
       {out, status} = git(dir, ["commit", "-m", "Add new_fun"])
 
@@ -102,7 +102,7 @@ defmodule Heartwood.Guardrails.CommitGateTest do
     end
 
     test "with HEARTWOOD_PATH runs the local checkout's gate", %{tmp_dir: dir} do
-      File.rm!(Path.join(dir, "deps/heartwood_guardrails/guardrails"))
+      File.rm_rf!(Path.join(dir, "deps/heartwood_guardrails/guardrails"))
       checkout = package() |> Path.dirname()
 
       {out, status} = git(dir, ["commit", "-m", "Add new_fun"], [{"HEARTWOOD_PATH", checkout}])

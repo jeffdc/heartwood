@@ -2,8 +2,11 @@ defmodule Heartwood.Test.GitRepo do
   @moduledoc """
   A throwaway git repository laid out as an app that uses heartwood: its
   settings in `dev/guardrails/config.sh`, the shims in `dev/githooks/`, and
-  `deps/heartwood_guardrails/guardrails` linked to this package (Mix checks
-  a `sparse:` dependency out into its folder). Git runs with global
+  a copy of this package's `hooks/`, `bin/` and `review/` in
+  `deps/heartwood_guardrails/guardrails` (Mix checks a `sparse:` dependency
+  out into its folder). A copy, not a link: a link back to this package
+  under its own `tmp/` makes a directory cycle, and tools that walk the tree
+  (Expert's `**/mix.exs` glob) never finish. Git runs with global
   and system config shut out, so nothing depends on the machine or harness.
   """
 
@@ -61,8 +64,12 @@ defmodule Heartwood.Test.GitRepo do
       File.chmod!(path, 0o755)
     end
 
-    File.mkdir_p!(Path.join(dir, "deps/heartwood_guardrails"))
-    File.ln_s!(@package, Path.join(dir, "deps/heartwood_guardrails/guardrails"))
+    home = Path.join(dir, "deps/heartwood_guardrails/guardrails")
+    File.mkdir_p!(home)
+
+    for sub <- ~w(hooks bin review),
+        do: File.cp_r!(Path.join(@package, sub), Path.join(home, sub))
+
     {_, 0} = cmd(dir, script("hooks/install"), [])
     dir
   end
