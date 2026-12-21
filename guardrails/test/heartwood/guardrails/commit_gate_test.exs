@@ -288,6 +288,64 @@ defmodule Heartwood.Guardrails.CommitGateTest do
       refute section =~ "a.ex"
     end
 
+    test "shows a deleted file by its header, without what it held", %{tmp_dir: dir} do
+      git!(dir, ["commit", "-q", "--no-verify", "-m", "Add new_fun"])
+      git!(dir, ["rm", "-q", "a.ex"])
+
+      packet = dir |> review("pass") |> File.read!()
+
+      assert packet =~ "    D\ta.ex"
+      assert packet =~ "diff --git a/a.ex b/a.ex\ndeleted file mode"
+      refute packet =~ "-  def new_fun"
+      assert packet =~ "git show HEAD:<path>"
+    end
+
+    test "names the lockfiles instead of showing their diffs", %{tmp_dir: dir} do
+      write!(dir, "mix.lock", "hex-checksum\n")
+      write!(dir, "assets/package-lock.json", "npm-checksum\n")
+      git!(dir, ["add", "mix.lock", "assets/package-lock.json"])
+
+      packet = dir |> review("pass") |> File.read!()
+      [_, left_out] = String.split(packet, "\n## Left out of the diff\n", parts: 2)
+
+      assert left_out =~ "    assets/package-lock.json\n    mix.lock\n"
+      assert left_out =~ "+  def new_fun(x), do: x"
+      refute packet =~ "checksum"
+
+      git!(dir, ["reset", "-q", "a.ex"])
+      assert dir |> review("pass") |> File.read!() =~ "Nothing but what is left out."
+    end
+
+    test "puts a long diff in parts short enough to read whole, and lists them", %{tmp_dir: dir} do
+      line = fn file, n -> "# #{file} line #{n} é #{String.duplicate("x", 60)}" end
+      text = fn file, count -> Enum.map_join(1..count, "\n", &line.(file, &1)) <> "\n" end
+      # b fits in a part after a.ex, c doesn't fit after b, and d fits in none.
+      counts = [{"b.ex", 300}, {"c.ex", 400}, {"d.ex", 1200}]
+      for {file, count} <- counts, do: write!(dir, file, text.(file, count))
+      git!(dir, ["add" | Enum.map(counts, &elem(&1, 0))])
+
+      path = review(dir, "pass")
+      packet = File.read!(path)
+      paths = Regex.scan(~r/^    (.*diff-\d+\.diff)$/m, packet, capture: :all_but_first)
+      parts = paths |> List.flatten() |> Enum.map(&File.read!/1)
+
+      refute packet =~ "b.ex line 1 "
+      assert length(parts) > 2
+      assert Enum.all?(parts, &(byte_size(&1) <= 45_000))
+      assert Enum.count(parts, &(&1 =~ "c.ex line")) == 1
+
+      [_ | rest] = Enum.filter(parts, &(&1 =~ "d.ex line"))
+      assert rest != []
+      assert Enum.all?(rest, &String.starts_with?(&1, "(continued) diff --git a/d.ex b/d.ex\n"))
+
+      whole = git!(dir, ["diff", "--cached", "--no-color"])
+      assert parts |> Enum.join() |> String.replace(~r/^\(continued\) .*\n/m, "") == whole
+
+      git!(dir, ["reset", "-q" | Enum.map(counts, &elem(&1, 0))])
+      assert review(dir, "pass") == path
+      assert path |> Path.dirname() |> Path.join("diff-*") |> Path.wildcard() == []
+    end
+
     test "says when nothing is staged", %{tmp_dir: dir} do
       git!(dir, ["reset", "-q", "a.ex"])
 
