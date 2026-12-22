@@ -2,6 +2,13 @@
 
 Every release that changes `heartwood_guardrails`, newest first. An entry that needs something from an app has "Upgrade:" steps. Versions are heartwood's tags (`v0.y.z`, one series for every package); while it's 0.x, a minor version needs action from an app and a patch is a drop-in.
 
+## v0.2.6 (2026-12-22)
+
+- Fixed: `bin/check-toolchain` accepts base images pinned by digest (`FROM hexpm/elixir:<tag>@sha256:<digest> AS builder`, `FROM alpine:<tag>@sha256:<digest> AS runtime`). It compared the builder's Alpine with the runtime's including their digests, which always differ, so a pinned Dockerfile failed. It now compares the tags only; a Dockerfile without digests is checked as before.
+- Docs: the README's examples pin this tag.
+
+Upgrade: move `@heartwood_tag` and the `actions/changes` pin to the new tag; nothing else.
+
 ## v0.2.5 (2026-12-21)
 
 - Changed: the reuse review's packet is shorter to read. Its diff shows a deleted file by its header only and leaves out `mix.lock` and `package-lock.json`; a new section, "Left out of the diff", says so and how to see them. A diff over 45 KB goes into `diff-01.diff`, `diff-02.diff` and so on beside `packet.md`, each short enough for one read, and the packet lists them to be read in one batch. The reviewer's questions and what blocks are the same.

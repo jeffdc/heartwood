@@ -22,15 +22,19 @@ defmodule Heartwood.Guardrails.CheckToolchainTest do
   defp dockerfile(opts \\ []) do
     elixir = Keyword.get(opts, :elixir, System.version())
     tailwind = Keyword.get(opts, :tailwind, "4.1.12")
+    runtime_alpine = Keyword.get(opts, :runtime_alpine, "3.24.3")
 
     """
-    FROM hexpm/elixir:#{elixir}-erlang-#{otp_version()}-alpine-3.24.3 AS builder
+    FROM hexpm/elixir:#{elixir}-erlang-#{otp_version()}-alpine-3.24.3#{pin(opts[:builder_digest])} AS builder
     #{if path = opts[:tailwind_path], do: "ENV MIX_TAILWIND_PATH=/usr/local/bin/tailwindcss-#{path}"}
     ADD https://github.com/tailwindlabs/tailwindcss/releases/download/v#{tailwind}/tailwindcss-linux-x64-musl /tmp/tw
     #{if typst = opts[:typst], do: "ADD https://github.com/typst/typst/releases/download/v#{typst}/typst.tar.xz /tmp/t"}
-    FROM alpine:3.24.3 AS runtime
+    FROM alpine:#{runtime_alpine}#{pin(opts[:runtime_digest])} AS runtime
     """
   end
+
+  defp pin(nil), do: ""
+  defp pin(digest), do: "@sha256:" <> String.duplicate(digest, 64)
 
   # An app root with config.exs and flake.nix at Tailwind 4.1.12, and the
   # given Dockerfiles; `typst` is the version the stand-in on PATH reports.
@@ -74,6 +78,31 @@ defmodule Heartwood.Guardrails.CheckToolchainTest do
 
     assert out =~
              "MISMATCH: Dockerfile.preview Elixir: expected #{System.version()}, found 1.18.0"
+  end
+
+  describe "images pinned by digest" do
+    for {name, opts} <- [
+          {"neither", []},
+          {"both", [builder_digest: "a", runtime_digest: "b"]},
+          {"the builder only", [builder_digest: "a"]},
+          {"the runtime only", [runtime_digest: "b"]}
+        ] do
+      test "pass with #{name} pinned", %{tmp_dir: dir} do
+        assert {out, 0} = run(dir, %{"Dockerfile" => dockerfile(unquote(opts))})
+        assert out =~ "ok        Dockerfile Elixir: #{System.version()}"
+        assert out =~ "ok        Dockerfile OTP: #{otp_version()}"
+        assert out =~ "ok        Dockerfile runtime Alpine (= builder Alpine): 3.24.3\n"
+      end
+    end
+
+    test "still compare the Alpine tags", %{tmp_dir: dir} do
+      opts = [builder_digest: "a", runtime_digest: "b", runtime_alpine: "3.23.0"]
+
+      assert {out, 1} = run(dir, %{"Dockerfile" => dockerfile(opts)})
+
+      assert out =~
+               "MISMATCH: Dockerfile runtime Alpine (= builder Alpine): expected 3.24.3, found 3.23.0\n"
+    end
   end
 
   test "a Tailwind download that differs from config.exs fails", %{tmp_dir: dir} do
