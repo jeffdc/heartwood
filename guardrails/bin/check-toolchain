@@ -8,6 +8,8 @@
 #   - builder image hexpm/elixir:<elixir>-erlang-<otp>-alpine-<alpine> matches
 #     `elixir --short-version` and the exact OTP version
 #   - runtime image alpine:<alpine> matches the builder's Alpine version
+#     (either image may be pinned by digest, `<image>:<tag>@sha256:<digest>`; only
+#     the tag is compared)
 #   - Tailwind download version matches `config :tailwind, version:` in config/config.exs
 #   - when it sets `ENV MIX_TAILWIND_PATH=.../tailwindcss-<version>` (the binary the
 #     tailwind package runs, so it never downloads its own), that version matches too
@@ -64,13 +66,14 @@ for file in "$root"/Dockerfile "$root"/Dockerfile.*; do
   found_dockerfile=1
   dockerfile=$(basename "$file")
 
-  builder=$(sed -n 's|^FROM hexpm/elixir:\([^ ]*\) AS builder.*|\1|p' "$file")
+  # The tag only: an `@sha256:<digest>` pin after it is skipped.
+  builder=$(sed -n 's|^FROM hexpm/elixir:\([^ @]*\)[^ ]* AS builder.*|\1|p' "$file")
   [ -n "$builder" ] || fail "$dockerfile: no 'FROM hexpm/elixir:... AS builder' line"
   # <elixir>-erlang-<otp>-alpine-<alpine>
   d_elixir=$(echo "$builder" | sed -n 's|^\(.*\)-erlang-.*|\1|p')
   d_otp=$(echo "$builder" | sed -n 's|.*-erlang-\(.*\)-alpine-.*|\1|p')
   d_alpine=$(echo "$builder" | sed -n 's|.*-alpine-\(.*\)$|\1|p')
-  d_runtime_alpine=$(sed -n 's|^FROM alpine:\([^ ]*\) AS runtime.*|\1|p' "$file")
+  d_runtime_alpine=$(sed -n 's|^FROM alpine:\([^ @]*\)[^ ]* AS runtime.*|\1|p' "$file")
   d_tailwind=$(sed -n 's|.*tailwindcss/releases/download/v\([^/]*\)/.*|\1|p' "$file" | head -1)
   # The version in `ENV MIX_TAILWIND_PATH=.../tailwindcss-<version>`; more than one
   # such line shows up as a space-separated list and fails.

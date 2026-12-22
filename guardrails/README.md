@@ -184,7 +184,7 @@ It still runs in CI and with `HEARTWOOD_PATH` unset, so the lock is checked befo
 
 ### check-toolchain
 
-`deps/heartwood_guardrails/guardrails/bin/check-toolchain`, from the app's root inside the dev shell (in CI, after `mix deps.get`). For every `Dockerfile` and `Dockerfile.*`: the builder's Elixir, OTP and Alpine, the runtime's Alpine, the Tailwind download against `config :tailwind, version:`, `ENV MIX_TAILWIND_PATH` when it's set, and Typst when `flake.nix` provides it; and `flake.nix`'s `tailwindVersion` against `config.exs`.
+`deps/heartwood_guardrails/guardrails/bin/check-toolchain`, from the app's root inside the dev shell (in CI, after `mix deps.get`). For every `Dockerfile` and `Dockerfile.*`: the builder's Elixir, OTP and Alpine, the runtime's Alpine, the Tailwind download against `config :tailwind, version:`, `ENV MIX_TAILWIND_PATH` when it's set, and Typst when `flake.nix` provides it; and `flake.nix`'s `tailwindVersion` against `config.exs`. Either image may be pinned by digest (`FROM alpine:3.24.3@sha256:<digest> AS runtime`); only the tags are compared, so the builder and runtime digests needn't match.
 
 ### Dev servers
 
