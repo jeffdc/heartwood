@@ -2,6 +2,13 @@
 
 Every release that changes `heartwood_guardrails`, newest first. An entry that needs something from an app has "Upgrade:" steps. Versions are heartwood's tags (`v0.y.z`, one series for every package); while it's 0.x, a minor version needs action from an app and a patch is a drop-in.
 
+## v0.2.7 (2026-12-23)
+
+- Changed: a bug the reuse reviewer finds in the change now blocks the commit, as a duplicate does. `review/reviewer.md` asks for bugs, and its report has a **bug** finding, with the input or state that triggers it. A bug that was already there and that the change leaves as it was, or a suspicion the reviewer can't confirm, is a **note** and doesn't block.
+- Docs: the README's examples pin this tag.
+
+Upgrade: move `@heartwood_tag` and the `actions/changes` pin to the new tag; nothing else.
+
 ## v0.2.6 (2026-12-22)
 
 - Fixed: `bin/check-toolchain` accepts base images pinned by digest (`FROM hexpm/elixir:<tag>@sha256:<digest> AS builder`, `FROM alpine:<tag>@sha256:<digest> AS runtime`). It compared the builder's Alpine with the runtime's including their digests, which always differ, so a pinned Dockerfile failed. It now compares the tags only; a Dockerfile without digests is checked as before.

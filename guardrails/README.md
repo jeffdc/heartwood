@@ -18,7 +18,7 @@ The checks Oak Compendium and Gallformers hold their code to, with each app's ow
 In `mix.exs`, pinned by tag, with a local checkout when `HEARTWOOD_PATH` is set (for working on heartwood from the app; see [mix.lock](#mixlock-and-heartwood_path)):
 
 ```elixir
-@heartwood_tag "v0.2.6"
+@heartwood_tag "v0.2.7"
 
 defp deps do
   [
@@ -131,7 +131,7 @@ Baselines are written by `mix heartwood.baseline MyAppWeb.Conformance` (or with 
    | `HEARTWOOD_PROTECTED_PORTS` | The maintainer's own dev servers' ports, space-separated, which [`bin/stop-dev-server`](#dev-servers) refuses to stop | none |
 
 3. Install with `deps/heartwood_guardrails/guardrails/hooks/install` (the app's `make hooks`). It puts a wrapper in git's hooks directory that runs the checkout's `dev/githooks/<hook>`, so each branch runs its own version, and keeps a copy of the push guard that holds on a branch without it. It replaces wrappers from before heartwood (`# <app>: runs <dir>/githooks/<hook>`) and leaves any other hook alone.
-4. The routine, in the app's AGENTS.md: stage by name, run `deps/heartwood_guardrails/guardrails/bin/review-packet`, have a reviewer with fresh context follow the packet it prints (heartwood's instructions in [`review/reviewer.md`](review/reviewer.md), then the app's checklist, then the diff), and commit once the reviewer has recorded a pass with `bin/record-review`.
+4. The routine, in the app's AGENTS.md: stage by name, run `deps/heartwood_guardrails/guardrails/bin/review-packet`, have a reviewer with fresh context follow the packet it prints (heartwood's instructions in [`review/reviewer.md`](review/reviewer.md), then the app's checklist, then the diff), and commit once the reviewer has recorded a pass with `bin/record-review`. Duplicated code, replaced code left in place, a bug the change introduces, an unread part of the packet, and whatever the app's checklist says blocks are each a block.
 
 The packet's diff leaves out the contents of deleted files and the lockfiles (`mix.lock`, `package-lock.json`), and says so. A diff over 45 KB goes into `diff-01.diff`, `diff-02.diff` and so on beside the packet, which lists them for the reviewer to read in one batch.
 
@@ -153,7 +153,7 @@ jobs:
         with:
           fetch-depth: 0
       - id: changes
-        uses: jeffdc/heartwood/guardrails/actions/changes@v0.2.6
+        uses: jeffdc/heartwood/guardrails/actions/changes@v0.2.7
 
   test:
     needs: changes
