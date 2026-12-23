@@ -139,7 +139,7 @@ The packet's diff leaves out the contents of deleted files and the lockfiles (`m
 
 A pull request that changes only prose needn't run the app's tests. [`actions/changes`](actions/changes/action.yml) runs [`bin/changes`](bin/changes) on the pull request's changed paths and says whether any are code: not in `HEARTWOOD_PROSE` (the commit gate's prose, matched by `hooks/prose.sh`, a move counted by both its paths) or `HEARTWOOD_CI_PROSE`, or in `HEARTWOOD_CODE` or `HEARTWOOD_CI_CODE`. With `HEARTWOOD_CI_AREAS` it also says which areas the code touches. Anything but a pull request (a push, a schedule) counts as changing everything.
 
-A first job runs it, and every job that only needs to run for code depends on it:
+A first job runs it, and every job that only needs to run for code depends on it. The job takes the action from a clone of heartwood at the tag in `mix.exs`'s `@heartwood_tag`, so `mix.exs` is the one place the app keeps heartwood's version and an upgrade never touches `.github/`. It clones the whole repository, not only `bin/`: the action runs `bin/changes`, which loads `hooks/prose.sh`.
 
 ```yaml
 jobs:
@@ -152,15 +152,27 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - name: Read heartwood's tag from mix.exs
+        shell: bash
+        run: |
+          tag=$(sed -n 's/^ *@heartwood_tag "\([^"]*\)"$/\1/p' mix.exs)
+          if [[ ! $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error file=mix.exs::mix.exs must set @heartwood_tag once, to a tag like v1.2.3"
+            exit 1
+          fi
+          echo "HEARTWOOD_TAG=$tag" >> "$GITHUB_ENV"
+      - name: Clone heartwood at that tag
+        shell: bash
+        run: git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$HEARTWOOD_TAG" https://github.com/jeffdc/heartwood.git .heartwood
       - id: changes
-        uses: jeffdc/heartwood/guardrails/actions/changes@v0.2.7
+        uses: ./.heartwood/guardrails/actions/changes
 
   test:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
 ```
 
-A job skipped by its `if:` satisfies a required check, so the condition also runs the job when the `changes` job fails: otherwise a broken classifier would let a pull request merge with nothing run. With areas, a job tests `fromJSON(needs.changes.outputs.areas).<name>` instead of `code`. A name that isn't in `HEARTWOOD_CI_AREAS` would come out empty and skip its jobs on every pull request, so pass the names the workflow reads to the action (`with: expect: "api web"`): it fails, and every job runs, when one is missing. Pin the action to the same tag as the dependency in `mix.exs`, and move both together.
+A job skipped by its `if:` satisfies a required check, so the condition also runs the job when the `changes` job fails: otherwise a broken classifier would let a pull request merge with nothing run. With areas, a job tests `fromJSON(needs.changes.outputs.areas).<name>` instead of `code`. A name that isn't in `HEARTWOOD_CI_AREAS` would come out empty and skip its jobs on every pull request, so pass the names the workflow reads to the action (`with: expect: "api web"`): it fails, and every job runs, when one is missing.
 
 What CI skips for is the commit gate's prose plus `HEARTWOOD_CI_PROSE`, less `HEARTWOOD_CODE` and `HEARTWOOD_CI_CODE`. `HEARTWOOD_PROSE="*.md"` lets a commit to any Markdown file, wherever it is, new ones included, through unreviewed and skips CI for it; then list in `HEARTWOOD_CODE` the Markdown that the app's code or tests read (prompts, imported content, fixtures), or a change to it alone will go unreviewed and skip the tests. To skip CI for Markdown that the gate still reviews, put the pattern in `HEARTWOOD_CI_PROSE` instead.
 
