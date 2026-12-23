@@ -270,6 +270,14 @@ defmodule Heartwood.Guardrails.CommitGateTest do
       assert packet =~ "tree: "
     end
 
+    test "tells the reviewer that a bug blocks", %{tmp_dir: dir} do
+      packet = dir |> review("pass") |> File.read!()
+
+      assert packet =~ "**Does the change have a bug?**"
+      assert packet =~ "\n- **bug** `"
+      assert packet =~ ~r/^\*\*block\*\* when there is any [^.]*\*\*bug\*\*/m
+    end
+
     test "is written to the app's review folder", %{tmp_dir: dir} do
       assert review(dir, "pass") =~ ".git/testapp-review/packet.md"
     end
