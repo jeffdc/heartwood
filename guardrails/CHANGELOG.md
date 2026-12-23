@@ -2,6 +2,12 @@
 
 Every release that changes `heartwood_guardrails`, newest first. An entry that needs something from an app has "Upgrade:" steps. Versions are heartwood's tags (`v0.y.z`, one series for every package); while it's 0.x, a minor version needs action from an app and a patch is a drop-in.
 
+## Unreleased
+
+- Docs: the README's "CI: skipping what a change doesn't touch" takes `actions/changes` from a clone of heartwood at the tag in `mix.exs`'s `@heartwood_tag`, read in the `changes` job, instead of pinning `jeffdc/heartwood/guardrails/actions/changes@<tag>` by hand. `mix.exs` is then the only place an app keeps heartwood's version, and an upgrade doesn't touch `.github/`. From this release on, "Upgrade:" steps say to move `@heartwood_tag` only; an app that still pins the action moves that pin too.
+
+Upgrade (optional; nothing changes until an app adopts it): replace the `uses: jeffdc/heartwood/guardrails/actions/changes@<tag>` step in each workflow's `changes` job with the README's three steps (read the tag, clone heartwood at it, `uses: ./.heartwood/guardrails/actions/changes`).
+
 ## v0.2.7 (2026-12-23)
 
 - Changed: a bug the reuse reviewer finds in the change now blocks the commit, as a duplicate does. `review/reviewer.md` asks for bugs, and its report has a **bug** finding, with the input or state that triggers it. A bug that was already there and that the change leaves as it was, or a suspicion the reviewer can't confirm, is a **note** and doesn't block.
