@@ -6,7 +6,7 @@ Code shared by Oak Compendium (`~/dev/oaks`) and Gallformers (`~/dev/gallformers
 
 - **`guardrails/`** (`heartwood_guardrails`): `bin/` has the scripts (the review packet and recorders, the CI classifier, `check-toolchain`, `stop-dev-server`); `hooks/` the commit gate, the push guard and their installer; `review/` the reviewers' instructions; `lib/` the checks (ratchets, retirements, copied code, the architecture review) and the `mix heartwood.*` tasks; `actions/` the GitHub action.
 - **`ui/`** (`heartwood_ui`): `lib/heartwood/ui/` has the components, each with its hook and CSS; `dev.exs` and `dev/` the preview; `test/browser/` the Playwright tests.
-- **`dev/`** is heartwood's own use of `guardrails/`, as an app has it: settings, checklists and hook shims. **`docs/`** has the architecture docs and the backlog.
+- **`dev/`** is heartwood's own use of `guardrails/`, as an app has it: settings, checklists and hook shims. **`docs/`** has the architecture docs, the backlog and the plans (`docs/plans/`: one per piece of planned work, holding its scope and decisions, deleted when the work ships).
 - **An app** depends on each package from GitHub by tag, in its `mix.exs`, so `guardrails/` is at `deps/heartwood_guardrails/guardrails` there. Its settings are in its `dev/guardrails/config.sh`, and `HEARTWOOD_PATH` points it at a local checkout instead.
 
 ## Working here
